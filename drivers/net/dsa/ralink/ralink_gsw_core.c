@@ -17,6 +17,7 @@
 #include <linux/of.h>
 #include <linux/of_mdio.h>
 #include <linux/of_net.h>
+#include <linux/of_platform.h>
 #include <linux/phy.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
@@ -330,6 +331,28 @@ static void mt7620_gsw_setup_ephy_visibility(struct ralink_gsw *gsw)
 	}
 }
 
+static void mt7620_gsw_ppe_redirect_port(struct ralink_gsw *gsw, int port,
+					 bool enable)
+{
+	u32 val = 0;
+
+	if (enable)
+		val = MT7620_TPF_IPV4_PPE_MASK;
+
+	ralink_gsw_w32(gsw, MT7620_GSW_TPF(port), val);
+}
+
+static void mt7620_gsw_ppe_redirect(struct ralink_gsw *gsw, bool enable)
+{
+	int port;
+
+	for (port = 0; port <= 5; port++) {
+		if (!enable ||
+		    gsw->ports[port].role != RALINK_GSW_PORT_UNUSED)
+			mt7620_gsw_ppe_redirect_port(gsw, port, enable);
+	}
+}
+
 static void mt7620_gsw_port_force_link(struct ralink_gsw *gsw, int port,
 				       int speed)
 {
@@ -447,6 +470,38 @@ static void mt7620_gsw_parse_ports(struct ralink_gsw *gsw)
 	of_node_put(ports);
 }
 
+static int mt7620_gsw_ppe_get(struct ralink_gsw *gsw)
+{
+	struct device_node *ppe_np, *fe_np;
+	struct platform_device *fe_pdev;
+
+	ppe_np = of_parse_phandle(gsw->dev->of_node, "ralink,ppe", 0);
+	if (!ppe_np)
+		return 0;
+
+	fe_np = of_get_parent(ppe_np);
+	of_node_put(ppe_np);
+	if (!fe_np)
+		return -EINVAL;
+
+	fe_pdev = of_find_device_by_node(fe_np);
+	of_node_put(fe_np);
+
+	if (!fe_pdev)
+		return -EPROBE_DEFER;
+
+	if (!device_is_bound(&fe_pdev->dev)) {
+		put_device(&fe_pdev->dev);
+		return -EPROBE_DEFER;
+	}
+
+	put_device(&fe_pdev->dev);
+
+	gsw->ppe_enabled = true;
+
+	return 0;
+}
+
 static int ralink_gsw_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -513,6 +568,10 @@ static int ralink_gsw_probe(struct platform_device *pdev)
 
 	mt7620_gsw_parse_ports(gsw);
 
+	ret = mt7620_gsw_ppe_get(gsw);
+	if (ret)
+		return dev_err_probe(dev, ret, "PPE not ready\n");
+
 	ret = mt7620_gsw_hw_init(gsw);
 	if (ret)
 		return dev_err_probe(dev, ret, "hw init\n");
@@ -525,6 +584,9 @@ static int ralink_gsw_probe(struct platform_device *pdev)
 	if (ret)
 		return dev_err_probe(dev, ret, "dsa register\n");
 
+	if (gsw->ppe_enabled)
+		mt7620_gsw_ppe_redirect(gsw, true);
+
 	dev_info(dev, "Ralink GSW initialized\n");
 
 	return ret;
@@ -533,6 +595,9 @@ static int ralink_gsw_probe(struct platform_device *pdev)
 static void ralink_gsw_remove(struct platform_device *pdev)
 {
 	struct ralink_gsw *gsw = platform_get_drvdata(pdev);
+
+	if (gsw->ppe_enabled)
+		mt7620_gsw_ppe_redirect(gsw, false);
 
 	ralink_gsw_dsa_unregister(gsw);
 }

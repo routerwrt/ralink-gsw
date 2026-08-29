@@ -40,9 +40,40 @@
 #define MT7620_GSW_PSC(p)		(MT7620_GSW_PORT_BASE(p) + 0x000c)
 #define MT7620_GSW_PVC(p)		(MT7620_GSW_PORT_BASE(p) + 0x0010)
 
+#define MT7620_GSW_TPF(p)		(MT7620_GSW_PORT_BASE(p) + 0x0030)
+
 #define MT7620_GSW_PMCR(p)		(0x3000 + ((p) * 0x100))
 #define MT7620_GSW_PMEEECR(p)		(0x3004 + ((p) * 0x100))
 #define MT7620_GSW_PMSR(p)		(0x3008 + ((p) * 0x100))
+
+/* TPF: TO_PPE Forwarding Register */
+#define MT7620_TPF_IPV4_PPE_UC		BIT(0)
+#define MT7620_TPF_IPV4_PPE_MC		BIT(1)
+#define MT7620_TPF_IPV4_PPE_IPM		BIT(2)
+#define MT7620_TPF_IPV4_PPE_BC		BIT(3)
+#define MT7620_TPF_IPV4_PPE_LUC		BIT(4)
+#define MT7620_TPF_IPV4_PPE_UN		BIT(5)
+
+#define MT7620_TPF_IPV6_PPE_UC		BIT(8)
+#define MT7620_TPF_IPV6_PPE_MC		BIT(9)
+#define MT7620_TPF_IPV6_PPE_IPM		BIT(10)
+#define MT7620_TPF_IPV6_PPE_BC		BIT(11)
+#define MT7620_TPF_IPV6_PPE_LUC		BIT(12)
+#define MT7620_TPF_IPV6_PPE_UN		BIT(13)
+
+#define MT7620_TPF_IPV4_PPE_MASK \
+	(MT7620_TPF_IPV4_PPE_UC | \
+	 MT7620_TPF_IPV4_PPE_MC | \
+	 MT7620_TPF_IPV4_PPE_IPM | \
+	 MT7620_TPF_IPV4_PPE_LUC | \
+	 MT7620_TPF_IPV4_PPE_UN)
+
+#define MT7620_TPF_IPV6_PPE_MASK \
+	(MT7620_TPF_IPV6_PPE_UC | \
+	 MT7620_TPF_IPV6_PPE_MC | \
+	 MT7620_TPF_IPV6_PPE_IPM | \
+	 MT7620_TPF_IPV6_PPE_LUC | \
+	 MT7620_TPF_IPV6_PPE_UN)
 
 /* SSC: 8 FIDs, 2-bit STP state each */
 #define MT7620_GSW_STP_DISABLED		0
@@ -174,6 +205,8 @@ struct ralink_gsw {
 	u8				user_port_mask;
 	u8				ephy_base;
 	int				cpu_port;
+
+	bool				ppe_enabled;
 };
 
 static inline u32 ralink_gsw_r32(struct ralink_gsw *gsw, u32 reg)
