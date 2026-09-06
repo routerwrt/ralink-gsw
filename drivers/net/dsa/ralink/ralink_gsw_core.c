@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Core support for the Ralink/MediaTek MT7620 embedded switch fabric.
+ * Core support for the Ralink/MediaTek RALINK embedded switch fabric.
  *
  * This file owns the switch MMIO block, syscon muxing, MDIO controller,
  * resets and static port topology. DSA policy lives in ralink_gsw_dsa.c.
  */
+
+#include <asm/mach-ralink/ralink_regs.h>
+#include <asm/mach-ralink/mt7620.h>
 
 #include <linux/bitfield.h>
 #include <linux/clk.h>
@@ -44,9 +47,9 @@ static int ralink_gsw_mdio_wait(struct ralink_gsw *gsw)
 {
 	u32 val;
 
-	return readl_poll_timeout(gsw->base + MT7620_GSW_PIAC, val,
-				  !(val & MT7620_PIAC_PHY_ACS_ST),
-				  1, MT7620_MDIO_TIMEOUT_US);
+	return readl_poll_timeout(gsw->base + RALINK_GSW_PIAC, val,
+				  !(val & RALINK_PIAC_PHY_ACS_ST),
+				  1, RALINK_MDIO_TIMEOUT_US);
 }
 
 static int ralink_gsw_phy_read(struct ralink_gsw *gsw, int phy, int reg,
@@ -61,13 +64,13 @@ static int ralink_gsw_phy_read(struct ralink_gsw *gsw, int phy, int reg,
 	if (ret)
 		goto out;
 
-	cmd = MT7620_PIAC_PHY_ACS_ST |
-	      FIELD_PREP(MT7620_PIAC_REG_ADDR, reg) |
-	      FIELD_PREP(MT7620_PIAC_PHY_ADDR, phy) |
-	      FIELD_PREP(MT7620_PIAC_CMD, MT7620_PIAC_CMD_READ) |
-	      FIELD_PREP(MT7620_PIAC_ST, MT7620_PIAC_ST_START);
+	cmd = RALINK_PIAC_PHY_ACS_ST |
+	      FIELD_PREP(RALINK_PIAC_REG_ADDR, reg) |
+	      FIELD_PREP(RALINK_PIAC_PHY_ADDR, phy) |
+	      FIELD_PREP(RALINK_PIAC_CMD, RALINK_PIAC_CMD_READ) |
+	      FIELD_PREP(RALINK_PIAC_ST, RALINK_PIAC_ST_START);
 
-	ralink_gsw_w32(gsw, MT7620_GSW_PIAC, cmd);
+	ralink_gsw_w32(gsw, RALINK_GSW_PIAC, cmd);
 
 	ret = ralink_gsw_mdio_wait(gsw);
 	if (ret) {
@@ -76,8 +79,8 @@ static int ralink_gsw_phy_read(struct ralink_gsw *gsw, int phy, int reg,
 		goto out;
 	}
 
-	*val = FIELD_GET(MT7620_PIAC_DATA,
-			 ralink_gsw_r32(gsw, MT7620_GSW_PIAC));
+	*val = FIELD_GET(RALINK_PIAC_DATA,
+			 ralink_gsw_r32(gsw, RALINK_GSW_PIAC));
 
 out:
 	mutex_unlock(&gsw->mdio_lock);
@@ -97,14 +100,14 @@ static int ralink_gsw_phy_write(struct ralink_gsw *gsw, int phy, int reg,
 	if (ret)
 		goto out;
 
-	cmd = MT7620_PIAC_PHY_ACS_ST |
-	      FIELD_PREP(MT7620_PIAC_REG_ADDR, reg) |
-	      FIELD_PREP(MT7620_PIAC_PHY_ADDR, phy) |
-	      FIELD_PREP(MT7620_PIAC_CMD, MT7620_PIAC_CMD_WRITE) |
-	      FIELD_PREP(MT7620_PIAC_ST, MT7620_PIAC_ST_START) |
-	      FIELD_PREP(MT7620_PIAC_DATA, val);
+	cmd = RALINK_PIAC_PHY_ACS_ST |
+	      FIELD_PREP(RALINK_PIAC_REG_ADDR, reg) |
+	      FIELD_PREP(RALINK_PIAC_PHY_ADDR, phy) |
+	      FIELD_PREP(RALINK_PIAC_CMD, RALINK_PIAC_CMD_WRITE) |
+	      FIELD_PREP(RALINK_PIAC_ST, RALINK_PIAC_ST_START) |
+	      FIELD_PREP(RALINK_PIAC_DATA, val);
 
-	ralink_gsw_w32(gsw, MT7620_GSW_PIAC, cmd);
+	ralink_gsw_w32(gsw, RALINK_GSW_PIAC, cmd);
 
 	ret = ralink_gsw_mdio_wait(gsw);
 	if (ret)
@@ -170,7 +173,7 @@ static int ralink_gsw_mdio_register(struct ralink_gsw *gsw)
 	return 0;
 }
 
-static int mt7620_gsw_set_ge_mode(struct ralink_gsw *gsw, int ge, int mode,
+static int RALINK_gsw_set_ge_mode(struct ralink_gsw *gsw, int ge, int mode,
 				  bool need_mdio)
 {
 	u32 mode_mask, mode_val;
@@ -180,36 +183,36 @@ static int mt7620_gsw_set_ge_mode(struct ralink_gsw *gsw, int ge, int mode,
 
 	switch (ge) {
 	case 1:
-		mode_mask = MT7620_GE1_MODE;
-		mode_val = FIELD_PREP(MT7620_GE1_MODE, mode);
-		gpio_mask |= MT7620_GPIOMODE_GE1;
+		mode_mask = RALINK_GE1_MODE;
+		mode_val = FIELD_PREP(RALINK_GE1_MODE, mode);
+		gpio_mask |= RALINK_GPIOMODE_GE1;
 		break;
 	case 2:
-		mode_mask = MT7620_GE2_MODE;
-		mode_val = FIELD_PREP(MT7620_GE2_MODE, mode);
-		gpio_mask |= MT7620_GPIOMODE_GE2;
+		mode_mask = RALINK_GE2_MODE;
+		mode_val = FIELD_PREP(RALINK_GE2_MODE, mode);
+		gpio_mask |= RALINK_GPIOMODE_GE2;
 
-		if (mode == MT7620_GE_MODE_RJ45)
-			gpio_set |= MT7620_GPIOMODE_GE2;
+		if (mode == RALINK_GE_MODE_RJ45)
+			gpio_set |= RALINK_GPIOMODE_GE2;
 		break;
 	default:
 		return -EINVAL;
 	}
 
-	ret = regmap_update_bits(gsw->sysctl, MT7620_SYSCFG1, mode_mask,
+	ret = regmap_update_bits(gsw->sysctl, RALINK_SYSCFG1, mode_mask,
 				 mode_val);
 	if (ret)
 		return ret;
 
 	if (need_mdio)
-		gpio_mask |= MT7620_GPIOMODE_MDIO;
+		gpio_mask |= RALINK_GPIOMODE_MDIO;
 
 	/* For normal GE/MDIO operation the corresponding GPIO mode bits are 0. */
-	return regmap_update_bits(gsw->sysctl, MT7620_GPIOMODE, gpio_mask,
+	return regmap_update_bits(gsw->sysctl, RALINK_GPIOMODE, gpio_mask,
 				  gpio_set);
 }
 
-static int mt7620_gsw_setup_p5_mux(struct ralink_gsw *gsw)
+static int RALINK_gsw_setup_p5_mux(struct ralink_gsw *gsw)
 {
 	if (gsw->ports[5].role == RALINK_GSW_PORT_UNUSED)
 		return 0;
@@ -220,13 +223,13 @@ static int mt7620_gsw_setup_p5_mux(struct ralink_gsw *gsw)
 	case PHY_INTERFACE_MODE_RGMII_ID:
 	case PHY_INTERFACE_MODE_RGMII_RXID:
 	case PHY_INTERFACE_MODE_RGMII_TXID:
-		return mt7620_gsw_set_ge_mode(gsw, 1, MT7620_GE_MODE_RGMII,
+		return RALINK_gsw_set_ge_mode(gsw, 1, RALINK_GE_MODE_RGMII,
 					      true);
 	case PHY_INTERFACE_MODE_MII:
-		return mt7620_gsw_set_ge_mode(gsw, 1, MT7620_GE_MODE_MII,
+		return RALINK_gsw_set_ge_mode(gsw, 1, RALINK_GE_MODE_MII,
 					      true);
 	case PHY_INTERFACE_MODE_RMII:
-		return mt7620_gsw_set_ge_mode(gsw, 1, MT7620_GE_MODE_RVMII,
+		return RALINK_gsw_set_ge_mode(gsw, 1, RALINK_GE_MODE_RVMII,
 					      true);
 	default:
 		return dev_err_probe(gsw->dev, -EINVAL,
@@ -235,13 +238,13 @@ static int mt7620_gsw_setup_p5_mux(struct ralink_gsw *gsw)
 	}
 }
 
-static int mt7620_gsw_setup_p4_mux(struct ralink_gsw *gsw)
+static int RALINK_gsw_setup_p4_mux(struct ralink_gsw *gsw)
 {
 	if (gsw->ports[4].role == RALINK_GSW_PORT_UNUSED)
 		return 0;
 
 	if (gsw->ports[4].role == RALINK_GSW_PORT_EPHY)
-		return mt7620_gsw_set_ge_mode(gsw, 2, MT7620_GE_MODE_RJ45,
+		return RALINK_gsw_set_ge_mode(gsw, 2, RALINK_GE_MODE_RJ45,
 					      false);
 
 	switch (gsw->ports[4].interface) {
@@ -250,13 +253,13 @@ static int mt7620_gsw_setup_p4_mux(struct ralink_gsw *gsw)
 	case PHY_INTERFACE_MODE_RGMII_ID:
 	case PHY_INTERFACE_MODE_RGMII_RXID:
 	case PHY_INTERFACE_MODE_RGMII_TXID:
-		return mt7620_gsw_set_ge_mode(gsw, 2, MT7620_GE_MODE_RGMII,
+		return RALINK_gsw_set_ge_mode(gsw, 2, RALINK_GE_MODE_RGMII,
 					      true);
 	case PHY_INTERFACE_MODE_MII:
-		return mt7620_gsw_set_ge_mode(gsw, 2, MT7620_GE_MODE_MII,
+		return RALINK_gsw_set_ge_mode(gsw, 2, RALINK_GE_MODE_MII,
 					      true);
 	case PHY_INTERFACE_MODE_RMII:
-		return mt7620_gsw_set_ge_mode(gsw, 2, MT7620_GE_MODE_RVMII,
+		return RALINK_gsw_set_ge_mode(gsw, 2, RALINK_GE_MODE_RVMII,
 					      true);
 	default:
 		return dev_err_probe(gsw->dev, -EINVAL,
@@ -265,7 +268,7 @@ static int mt7620_gsw_setup_p4_mux(struct ralink_gsw *gsw)
 	}
 }
 
-static void mt7620_gsw_setup_ephy_visibility(struct ralink_gsw *gsw)
+static void RALINK_gsw_setup_ephy_visibility(struct ralink_gsw *gsw)
 {
 	u32 phy_dis = 0;
 	u32 val = 0;
@@ -280,10 +283,10 @@ static void mt7620_gsw_setup_ephy_visibility(struct ralink_gsw *gsw)
 			phy_dis |= BIT(p);
 	}
 
-	ralink_gsw_rmw(gsw, MT7620_GSW_GPC1,
-		       MT7620_GPC1_PHY_DIS | MT7620_GPC1_PHY_BASE,
-		       FIELD_PREP(MT7620_GPC1_PHY_DIS, phy_dis) |
-		       FIELD_PREP(MT7620_GPC1_PHY_BASE, gsw->ephy_base));
+	ralink_gsw_rmw(gsw, RALINK_GSW_GPC1,
+		       RALINK_GPC1_PHY_DIS | RALINK_GPC1_PHY_BASE,
+		       FIELD_PREP(RALINK_GPC1_PHY_DIS, phy_dis) |
+		       FIELD_PREP(RALINK_GPC1_PHY_BASE, gsw->ephy_base));
 
 	if (embedded && gsw->rst_ephy) {
 		reset_control_assert(gsw->rst_ephy);
@@ -299,19 +302,19 @@ static void mt7620_gsw_setup_ephy_visibility(struct ralink_gsw *gsw)
 		ADVERTISE_100FULL |
 		ADVERTISE_PAUSE_CAP;
 
-	val |= MT7620_PPSC_PHY_AP_EN;
-	val |= MT7620_PPSC_PHY_PRE_EN;
-	val |= FIELD_PREP(MT7620_PPSC_PHY_MDC_CFG, 5);
+	val |= RALINK_PPSC_PHY_AP_EN;
+	val |= RALINK_PPSC_PHY_PRE_EN;
+	val |= FIELD_PREP(RALINK_PPSC_PHY_MDC_CFG, 5);
 
 	if (embedded)
-		val |= MT7620_PPSC_EMB_AN_EN;
+		val |= RALINK_PPSC_EMB_AN_EN;
 
 	start = gsw->ephy_base;
 	end = gsw->ephy_base + 4;
 
-	val |= FIELD_PREP(MT7620_PPSC_PHY_ST_ADDR, start);
-	val |= FIELD_PREP(MT7620_PPSC_PHY_END_ADDR, end);
-	ralink_gsw_w32(gsw, MT7620_GSW_PPSC, val);
+	val |= FIELD_PREP(RALINK_PPSC_PHY_ST_ADDR, start);
+	val |= FIELD_PREP(RALINK_PPSC_PHY_END_ADDR, end);
+	ralink_gsw_w32(gsw, RALINK_GSW_PPSC, val);
 
 	for (p = 0; p <= 4; p++) {
 		if (gsw->ports[p].role != RALINK_GSW_PORT_EPHY)
@@ -331,100 +334,129 @@ static void mt7620_gsw_setup_ephy_visibility(struct ralink_gsw *gsw)
 	}
 }
 
-static void mt7620_gsw_ppe_redirect_port(struct ralink_gsw *gsw, int port,
+static void RALINK_gsw_ppe_redirect_port(struct ralink_gsw *gsw, int port,
 					 bool enable)
 {
 	u32 val = 0;
 
 	if (enable)
-		val = MT7620_TPF_IPV4_PPE_MASK;
+		val = RALINK_TPF_IPV4_PPE_MASK;
 
-	ralink_gsw_w32(gsw, MT7620_GSW_TPF(port), val);
+	ralink_gsw_w32(gsw, RALINK_GSW_TPF(port), val);
 }
 
-static void mt7620_gsw_ppe_redirect(struct ralink_gsw *gsw, bool enable)
+static void RALINK_gsw_ppe_redirect(struct ralink_gsw *gsw, bool enable)
 {
 	int port;
 
 	for (port = 0; port <= 5; port++) {
 		if (!enable ||
 		    gsw->ports[port].role != RALINK_GSW_PORT_UNUSED)
-			mt7620_gsw_ppe_redirect_port(gsw, port, enable);
+			RALINK_gsw_ppe_redirect_port(gsw, port, enable);
 	}
 }
 
-static void mt7620_gsw_port_force_link(struct ralink_gsw *gsw, int port,
-				       int speed)
+static void RALINK_gsw_port_force_link(struct ralink_gsw *gsw, int port,
+				       int speed, bool fc)
 {
 	u32 val;
 
-	/*
-	 * Keep the known-good SDK values for now. Once PMCR bit definitions are
-	 * fully verified, this can be replaced by a field-prep helper.
-	 */
+	val = RALINK_PMCR_IPG |
+	      RALINK_PMCR_MAC_MODE |
+	      RALINK_PMCR_FORCE |
+	      RALINK_PMCR_MAC_TX_EN |
+	      RALINK_PMCR_MAC_RX_EN |
+	      RALINK_PMCR_BACKOFF |
+	      RALINK_PMCR_BACKPRES |
+	      RALINK_PMCR_DUPLEX |
+	      RALINK_PMCR_LINK;
+
 	switch (speed) {
 	case SPEED_100:
-		val = 0x0005e337;
+		val |= RALINK_PMCR_SPEED(1);
 		break;
 	case SPEED_1000:
 	default:
-		val = 0x0005e33b;
+		val |= RALINK_PMCR_SPEED(2);
 		break;
 	}
 
-	ralink_gsw_w32(gsw, MT7620_GSW_PMCR(port), val);
+	if (fc)
+		val |= RALINK_PMCR_RX_FC |
+		       RALINK_PMCR_TX_FC;
+
+	ralink_gsw_w32(gsw, RALINK_GSW_PMCR(port), val);
+}
+	/* FIX ME! */
+static void RALINK_gsw_setup_internal_ports(struct ralink_gsw *gsw)
+{
+	return;
 }
 
-static int mt7620_gsw_hw_init(struct ralink_gsw *gsw)
+static int RALINK_gsw_hw_init(struct ralink_gsw *gsw)
 {
 	u32 flood_ports;
 	int ret;
 
-	ret = regmap_update_bits(gsw->sysctl, MT7620_SYSCFG1,
-				 MT7620_SYSCFG1_PCIE_RC_MODE,
-				 MT7620_SYSCFG1_PCIE_RC_MODE);
+	ret = regmap_update_bits(gsw->sysctl, RALINK_SYSCFG1,
+				 RALINK_SYSCFG1_PCIE_RC_MODE,
+				 RALINK_SYSCFG1_PCIE_RC_MODE);
 	if (ret)
 		return ret;
 
 	/* Keep RX/TX switch clocks running; SDK avoids clock gating here. */
-	ralink_gsw_rmw(gsw, MT7620_GSW_CKGCR, GENMASK(5, 4), 0);
+	ralink_gsw_rmw(gsw, RALINK_GSW_CKGCR, GENMASK(5, 4), 0);
 
-	ret = mt7620_gsw_setup_p5_mux(gsw);
+	ret = RALINK_gsw_setup_p5_mux(gsw);
 	if (ret)
 		return ret;
 
-	ret = mt7620_gsw_setup_p4_mux(gsw);
+	ret = RALINK_gsw_setup_p4_mux(gsw);
 	if (ret)
 		return ret;
 
-	mt7620_gsw_setup_ephy_visibility(gsw);
+	RALINK_gsw_setup_ephy_visibility(gsw);
 
 	/* CPU port is connected to the frame engine. */
-	mt7620_gsw_port_force_link(gsw, gsw->cpu_port, SPEED_1000);
+	RALINK_gsw_port_force_link(gsw, gsw->cpu_port, SPEED_1000, true);
 
 	/* Preserve the known-good flood domain: ports 0-6, excluding PPE p7. */
 	flood_ports = GENMASK(RALINK_GSW_CPU_PORT, 0);
-	ralink_gsw_w32(gsw, MT7620_GSW_MFC,
-		       FIELD_PREP(MT7620_MFC_BC_FFP, flood_ports) |
-		       FIELD_PREP(MT7620_MFC_UNM_FFP, flood_ports) |
-		       FIELD_PREP(MT7620_MFC_UNU_FFP, flood_ports) |
-		       MT7620_MFC_CPU_EN |
-		       FIELD_PREP(MT7620_MFC_CPU_PORT, gsw->cpu_port));
+	ralink_gsw_w32(gsw, RALINK_GSW_MFC,
+		       FIELD_PREP(RALINK_MFC_BC_FFP, flood_ports) |
+		       FIELD_PREP(RALINK_MFC_UNM_FFP, flood_ports) |
+		       FIELD_PREP(RALINK_MFC_UNU_FFP, flood_ports) |
+		       RALINK_MFC_CPU_EN |
+		       FIELD_PREP(RALINK_MFC_CPU_PORT, gsw->cpu_port));
 
-	/* Enable the switch-side PPE port path; policy stays in the FE/PPE. */
-	ralink_gsw_w32(gsw, MT7620_GSW_PFC,
-		       MT7620_PFC_PPE_EN |
-		       FIELD_PREP(MT7620_PFC_PPE_PORT, 7));
+	RALINK_gsw_setup_internal_ports(gsw);
+
+	if (gsw->ppe_enabled) {
+		/* Setup the internal PPE-facing link. */
+		RALINK_gsw_port_force_link(gsw, gsw->ppe_port,
+					   SPEED_1000, true);
+
+		/* Disable source-address learning on the PPE-facing port. */
+		ralink_gsw_rmw(gsw, RALINK_GSW_PSC(gsw->ppe_port),
+			       RALINK_PSC_SA_DIS,
+			       RALINK_PSC_SA_DIS);
+
+		/* Enable the switch-side PPE port path; policy stays in the FE/PPE. */
+		ralink_gsw_w32(gsw, RALINK_GSW_PFC,
+			       RALINK_PFC_PPE_EN |
+			       FIELD_PREP(RALINK_PFC_PPE_PORT, gsw->ppe_port));
+	}
 
 	return 0;
 }
 
-static void mt7620_gsw_parse_ports(struct ralink_gsw *gsw)
+static void RALINK_gsw_parse_ports(struct ralink_gsw *gsw)
 {
 	struct device_node *ports, *port_np;
 	struct device_node *np = gsw->dev->of_node;
 
 	gsw->cpu_port = RALINK_GSW_CPU_PORT;
+	gsw->ppe_port = RALINK_GSW_PPE_PORT;
 
 	ports = of_get_child_by_name(np, "ports");
 	if (!ports)
@@ -470,7 +502,7 @@ static void mt7620_gsw_parse_ports(struct ralink_gsw *gsw)
 	of_node_put(ports);
 }
 
-static int mt7620_gsw_ppe_get(struct ralink_gsw *gsw)
+static int RALINK_gsw_ppe_get(struct ralink_gsw *gsw)
 {
 	struct device_node *ppe_np, *fe_np;
 	struct platform_device *fe_pdev;
@@ -497,7 +529,9 @@ static int mt7620_gsw_ppe_get(struct ralink_gsw *gsw)
 
 	put_device(&fe_pdev->dev);
 
-	gsw->ppe_enabled = true;
+	gsw->ppe_enabled = false;
+
+	dev_info(gsw->dev, "PPE enabled %d\n", gsw->ppe_enabled);
 
 	return 0;
 }
@@ -566,13 +600,13 @@ static int ralink_gsw_probe(struct platform_device *pdev)
 
 	gsw->ephy_base = 0;
 
-	mt7620_gsw_parse_ports(gsw);
+	RALINK_gsw_parse_ports(gsw);
 
-	ret = mt7620_gsw_ppe_get(gsw);
+	ret = RALINK_gsw_ppe_get(gsw);
 	if (ret)
 		return dev_err_probe(dev, ret, "PPE not ready\n");
 
-	ret = mt7620_gsw_hw_init(gsw);
+	ret = RALINK_gsw_hw_init(gsw);
 	if (ret)
 		return dev_err_probe(dev, ret, "hw init\n");
 
@@ -585,7 +619,7 @@ static int ralink_gsw_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, ret, "dsa register\n");
 
 	if (gsw->ppe_enabled)
-		mt7620_gsw_ppe_redirect(gsw, true);
+		RALINK_gsw_ppe_redirect(gsw, true);
 
 	dev_info(dev, "Ralink GSW initialized\n");
 
@@ -597,7 +631,7 @@ static void ralink_gsw_remove(struct platform_device *pdev)
 	struct ralink_gsw *gsw = platform_get_drvdata(pdev);
 
 	if (gsw->ppe_enabled)
-		mt7620_gsw_ppe_redirect(gsw, false);
+		RALINK_gsw_ppe_redirect(gsw, false);
 
 	ralink_gsw_dsa_unregister(gsw);
 }
@@ -624,5 +658,5 @@ static struct platform_driver ralink_gsw_driver = {
 module_platform_driver(ralink_gsw_driver);
 
 MODULE_AUTHOR("Richard van Schagen <richard@routerwrt.org>");
-MODULE_DESCRIPTION("Core driver for Ralink/MediaTek MT7620 GSW");
+MODULE_DESCRIPTION("Core driver for Ralink/MediaTek GSW");
 MODULE_LICENSE("GPL");

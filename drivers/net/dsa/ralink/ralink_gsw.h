@@ -3,6 +3,7 @@
 #define _RALINK_GSW_H_
 
 #include <linux/bitfield.h>
+#include <linux/bitmap.h>
 #include <linux/clk.h>
 #include <linux/if_vlan.h>
 #include <linux/io.h>
@@ -14,154 +15,153 @@
 
 #define RALINK_GSW_NUM_PORTS		8
 #define RALINK_GSW_CPU_PORT		6
+#define RALINK_GSW_PPE_PORT		7
+#define RALINK_GSW_NUM_VLANS		16
 
 #define RALINK_GSW_MAX_FRAME_LEN	1522
 #define RALINK_GSW_MAX_MTU \
 	(RALINK_GSW_MAX_FRAME_LEN - ETH_HLEN - VLAN_HLEN)
 
+#define RALINK_GSW_PSC(p)		(RALINK_GSW_PORT_BASE(p) + 0x000c)
+#define RALINK_PSC_SA_DIS		BIT(4)
+
 /* ARL/global block */
-#define MT7620_GSW_PFC			0x0004
-#define MT7620_PFC_PPE_PORT		GENMASK(2, 0)
-#define MT7620_PFC_PPE_EN		BIT(3)
+#define RALINK_GSW_PFC			0x0004
+#define RALINK_PFC_PPE_PORT		GENMASK(2, 0)
+#define RALINK_PFC_PPE_EN		BIT(3)
 
-#define MT7620_GSW_AGC			0x000c
-#define MT7620_GSW_MFC			0x0010
+#define RALINK_GSW_AGC			0x000c
+#define RALINK_GSW_MFC			0x0010
 
-#define MT7620_MFC_BC_FFP		GENMASK(31, 24)
-#define MT7620_MFC_UNM_FFP		GENMASK(23, 16)
-#define MT7620_MFC_UNU_FFP		GENMASK(15, 8)
-#define MT7620_MFC_CPU_EN		BIT(7)
-#define MT7620_MFC_CPU_PORT		GENMASK(6, 4)
+#define RALINK_MFC_BC_FFP		GENMASK(31, 24)
+#define RALINK_MFC_UNM_FFP		GENMASK(23, 16)
+#define RALINK_MFC_UNU_FFP		GENMASK(15, 8)
+#define RALINK_MFC_CPU_EN		BIT(7)
+#define RALINK_MFC_CPU_PORT		GENMASK(6, 4)
 
 /* Per-port registers */
-#define MT7620_GSW_PORT_BASE(p)		(0x2000 + ((p) * 0x100))
-#define MT7620_GSW_SSC(p)		(MT7620_GSW_PORT_BASE(p) + 0x0000)
-#define MT7620_GSW_PCR(p)		(MT7620_GSW_PORT_BASE(p) + 0x0004)
-#define MT7620_GSW_PSC(p)		(MT7620_GSW_PORT_BASE(p) + 0x000c)
-#define MT7620_GSW_PVC(p)		(MT7620_GSW_PORT_BASE(p) + 0x0010)
+#define RALINK_GSW_PORT_BASE(p)		(0x2000 + ((p) * 0x100))
+#define RALINK_GSW_SSC(p)		(RALINK_GSW_PORT_BASE(p) + 0x0000)
 
-#define MT7620_GSW_TPF(p)		(MT7620_GSW_PORT_BASE(p) + 0x0030)
+#define RALINK_GSW_TPF(p)		(RALINK_GSW_PORT_BASE(p) + 0x0030)
 
-#define MT7620_GSW_PMCR(p)		(0x3000 + ((p) * 0x100))
-#define MT7620_GSW_PMEEECR(p)		(0x3004 + ((p) * 0x100))
-#define MT7620_GSW_PMSR(p)		(0x3008 + ((p) * 0x100))
+#define RALINK_GSW_PMCR(p)		(0x3000 + ((p) * 0x100))
+#define RALINK_GSW_PMEEECR(p)		(0x3004 + ((p) * 0x100))
+#define RALINK_GSW_PMSR(p)		(0x3008 + ((p) * 0x100))
 
 /* TPF: TO_PPE Forwarding Register */
-#define MT7620_TPF_IPV4_PPE_UC		BIT(0)
-#define MT7620_TPF_IPV4_PPE_MC		BIT(1)
-#define MT7620_TPF_IPV4_PPE_IPM		BIT(2)
-#define MT7620_TPF_IPV4_PPE_BC		BIT(3)
-#define MT7620_TPF_IPV4_PPE_LUC		BIT(4)
-#define MT7620_TPF_IPV4_PPE_UN		BIT(5)
+#define RALINK_TPF_IPV4_PPE_MYUC	BIT(0)
+#define RALINK_TPF_IPV4_PPE_MC		BIT(1)
+#define RALINK_TPF_IPV4_PPE_IPM		BIT(2)
+#define RALINK_TPF_IPV4_PPE_BC		BIT(3)
+#define RALINK_TPF_IPV4_PPE_LUC		BIT(4)
+#define RALINK_TPF_IPV4_PPE_UN		BIT(5)
 
-#define MT7620_TPF_IPV6_PPE_UC		BIT(8)
-#define MT7620_TPF_IPV6_PPE_MC		BIT(9)
-#define MT7620_TPF_IPV6_PPE_IPM		BIT(10)
-#define MT7620_TPF_IPV6_PPE_BC		BIT(11)
-#define MT7620_TPF_IPV6_PPE_LUC		BIT(12)
-#define MT7620_TPF_IPV6_PPE_UN		BIT(13)
+#define RALINK_TPF_IPV6_PPE_MYUC	BIT(8)
+#define RALINK_TPF_IPV6_PPE_MC		BIT(9)
+#define RALINK_TPF_IPV6_PPE_IPM		BIT(10)
+#define RALINK_TPF_IPV6_PPE_BC		BIT(11)
+#define RALINK_TPF_IPV6_PPE_LUC		BIT(12)
+#define RALINK_TPF_IPV6_PPE_UN		BIT(13)
 
-#define MT7620_TPF_IPV4_PPE_MASK \
-	(MT7620_TPF_IPV4_PPE_UC | \
-	 MT7620_TPF_IPV4_PPE_MC | \
-	 MT7620_TPF_IPV4_PPE_IPM | \
-	 MT7620_TPF_IPV4_PPE_LUC | \
-	 MT7620_TPF_IPV4_PPE_UN)
+#define RALINK_TPF_IPV4_PPE_MASK \
+	(RALINK_TPF_IPV4_PPE_MYUC | \
+	 RALINK_TPF_IPV4_PPE_LUC | \
+	 RALINK_TPF_IPV4_PPE_UN)
+/*
+#define RALINK_TPF_IPV4_PPE_MASK \
+	(RALINK_TPF_IPV4_PPE_MYUC | \
+	 RALINK_TPF_IPV4_PPE_MC | \
+	 RALINK_TPF_IPV4_PPE_IPM | \
+	 RALINK_TPF_IPV4_PPE_LUC | \
+	 RALINK_TPF_IPV4_PPE_UN)
+*/
 
-#define MT7620_TPF_IPV6_PPE_MASK \
-	(MT7620_TPF_IPV6_PPE_UC | \
-	 MT7620_TPF_IPV6_PPE_MC | \
-	 MT7620_TPF_IPV6_PPE_IPM | \
-	 MT7620_TPF_IPV6_PPE_LUC | \
-	 MT7620_TPF_IPV6_PPE_UN)
+#define RALINK_TPF_IPV6_PPE_MASK \
+	(RALINK_TPF_IPV6_PPE_MYUC | \
+	 RALINK_TPF_IPV6_PPE_MC | \
+	 RALINK_TPF_IPV6_PPE_IPM | \
+	 RALINK_TPF_IPV6_PPE_LUC | \
+	 RALINK_TPF_IPV6_PPE_UN)
 
 /* SSC: 8 FIDs, 2-bit STP state each */
-#define MT7620_GSW_STP_DISABLED		0
-#define MT7620_GSW_STP_BLOCKING		1
-#define MT7620_GSW_STP_LEARNING		2
-#define MT7620_GSW_STP_FORWARDING	3
-
-#define MT7620_PCR_PORT_MATRIX		GENMASK(23, 16)
-#define MT7620_PCR_PORT_VLAN		GENMASK(1, 0)
-#define MT7620_PVC_EG_TAG		GENMASK(10, 8)
-#define MT7620_EG_TAG_CONSISTENT	1
-#define MT7620_EG_TAG_UNTAGGED		4
-#define MT7620_EG_TAG_TAGGED		6
-
-#define MT7620_PVC_PORT_SPEC_TAG	BIT(5)
-
-#define MT7620_PSC_SA_DIS		BIT(4)
+#define RALINK_GSW_STP_DISABLED		0
+#define RALINK_GSW_STP_BLOCKING		1
+#define RALINK_GSW_STP_LEARNING		2
+#define RALINK_GSW_STP_FORWARDING	3
 
 /* PMCR: Port MAC Control Register */
-#define MT7620_PMCR_FORCE		BIT(15)
-#define MT7620_PMCR_MAC_TX_EN		BIT(14)
-#define MT7620_PMCR_MAC_RX_EN		BIT(13)
-#define MT7620_PMCR_BACKOFF		BIT(9)
-#define MT7620_PMCR_BACKPRES		BIT(8)
-#define MT7620_PMCR_RX_FC		BIT(5)
-#define MT7620_PMCR_TX_FC		BIT(4)
-#define MT7620_PMCR_SPEED_MASK		GENMASK(3, 2)
-#define MT7620_PMCR_DUPLEX		BIT(1)
-#define MT7620_PMCR_LINK		BIT(0)
+#define RALINK_PMCR_IPG			BIT(18)
+#define RALINK_PMCR_MAC_MODE		BIT(16)
+#define RALINK_PMCR_FORCE		BIT(15)
+#define RALINK_PMCR_MAC_TX_EN		BIT(14)
+#define RALINK_PMCR_MAC_RX_EN		BIT(13)
+#define RALINK_PMCR_BACKOFF		BIT(9)
+#define RALINK_PMCR_BACKPRES		BIT(8)
+#define RALINK_PMCR_RX_FC		BIT(5)
+#define RALINK_PMCR_TX_FC		BIT(4)
+#define RALINK_PMCR_SPEED_MASK		GENMASK(3, 2)
+#define RALINK_PMCR_DUPLEX		BIT(1)
+#define RALINK_PMCR_LINK		BIT(0)
 
-#define MT7620_PMCR_SPEED(x)		FIELD_PREP(MT7620_PMCR_SPEED_MASK, (x))
+#define RALINK_PMCR_SPEED(x)		FIELD_PREP(RALINK_PMCR_SPEED_MASK, (x))
 
-#define MT7620_GSW_PPSC			0x7000
-#define MT7620_PPSC_PHY_AP_EN		BIT(31)
-#define MT7620_PPSC_PHY_PRE_EN		BIT(30)
-#define MT7620_PPSC_PHY_MDC_CFG		GENMASK(29, 24)
-#define MT7620_PPSC_EMB_AN_EN		BIT(23)
-#define MT7620_PPSC_EEE_AN_EN		GENMASK(21, 16)
-#define MT7620_PPSC_PHY_END_ADDR	GENMASK(12, 8)
-#define MT7620_PPSC_PHY_ST_ADDR		GENMASK(4, 0)
+#define RALINK_GSW_PPSC			0x7000
+#define RALINK_PPSC_PHY_AP_EN		BIT(31)
+#define RALINK_PPSC_PHY_PRE_EN		BIT(30)
+#define RALINK_PPSC_PHY_MDC_CFG		GENMASK(29, 24)
+#define RALINK_PPSC_EMB_AN_EN		BIT(23)
+#define RALINK_PPSC_EEE_AN_EN		GENMASK(21, 16)
+#define RALINK_PPSC_PHY_END_ADDR	GENMASK(12, 8)
+#define RALINK_PPSC_PHY_ST_ADDR		GENMASK(4, 0)
 
 /* Switch extended/global registers */
-#define MT7620_GSW_CKGCR		0x3ff0
-#define MT7620_GSW_CPC			0x7010
-#define MT7620_GSW_GPC1			0x7014
-#define MT7620_GSW_GPC2			0x701c
-#define MT7620_GPC1_PHY_DIS		GENMASK(28, 24)
-#define MT7620_GPC1_PHY_BASE		GENMASK(20, 16)
+#define RALINK_GSW_CKGCR		0x3ff0
+#define RALINK_GSW_CPC			0x7010
+#define RALINK_GSW_GPC1			0x7014
+#define RALINK_GSW_GPC2			0x701c
+#define RALINK_GPC1_PHY_DIS		GENMASK(28, 24)
+#define RALINK_GPC1_PHY_BASE		GENMASK(20, 16)
 
 /* MDIO PIAC */
-#define MT7620_GSW_PIAC			0x7004
-#define MT7620_MDIO_TIMEOUT_US		10000
+#define RALINK_GSW_PIAC			0x7004
+#define RALINK_MDIO_TIMEOUT_US		10000
 
-#define MT7620_PIAC_PHY_ACS_ST		BIT(31)
-#define MT7620_PIAC_REG_ADDR		GENMASK(29, 25)
-#define MT7620_PIAC_PHY_ADDR		GENMASK(24, 20)
-#define MT7620_PIAC_CMD			GENMASK(19, 18)
-#define MT7620_PIAC_CMD_WRITE		1
-#define MT7620_PIAC_CMD_READ		2
-#define MT7620_PIAC_ST			GENMASK(17, 16)
-#define MT7620_PIAC_ST_START		1
-#define MT7620_PIAC_DATA		GENMASK(15, 0)
+#define RALINK_PIAC_PHY_ACS_ST		BIT(31)
+#define RALINK_PIAC_REG_ADDR		GENMASK(29, 25)
+#define RALINK_PIAC_PHY_ADDR		GENMASK(24, 20)
+#define RALINK_PIAC_CMD			GENMASK(19, 18)
+#define RALINK_PIAC_CMD_WRITE		1
+#define RALINK_PIAC_CMD_READ		2
+#define RALINK_PIAC_ST			GENMASK(17, 16)
+#define RALINK_PIAC_ST_START		1
+#define RALINK_PIAC_DATA		GENMASK(15, 0)
 
 /* sysctl offsets */
-#define MT7620_SYSCFG1			0x14
-#define MT7620_GPIOMODE			0x60
+#define RALINK_SYSCFG1			0x14
+#define RALINK_GPIOMODE			0x60
 
-#define MT7620_SYSCFG1_PCIE_RC_MODE	BIT(8)
-#define MT7620_GE1_MODE			GENMASK(13, 12)
-#define MT7620_GE2_MODE			GENMASK(15, 14)
+#define RALINK_SYSCFG1_PCIE_RC_MODE	BIT(8)
+#define RALINK_GE1_MODE			GENMASK(13, 12)
+#define RALINK_GE2_MODE			GENMASK(15, 14)
 
-#define MT7620_GE_MODE_RGMII		0
-#define MT7620_GE_MODE_MII		1
-#define MT7620_GE_MODE_RVMII		2
-#define MT7620_GE_MODE_RJ45		3
+#define RALINK_GE_MODE_RGMII		0
+#define RALINK_GE_MODE_MII		1
+#define RALINK_GE_MODE_RVMII		2
+#define RALINK_GE_MODE_RJ45		3
 
 /*
  * Keep these in the SoC header if they already exist there.
  * They are fallback values for out-of-tree bring-up.
  */
-#ifndef MT7620_GPIOMODE_GE1
-#define MT7620_GPIOMODE_GE1		BIT(9)
+#ifndef RALINK_GPIOMODE_GE1
+#define RALINK_GPIOMODE_GE1		BIT(9)
 #endif
-#ifndef MT7620_GPIOMODE_GE2
-#define MT7620_GPIOMODE_GE2		BIT(10)
+#ifndef RALINK_GPIOMODE_GE2
+#define RALINK_GPIOMODE_GE2		BIT(10)
 #endif
-#ifndef MT7620_GPIOMODE_MDIO
-#define MT7620_GPIOMODE_MDIO		BIT(7)
+#ifndef RALINK_GPIOMODE_MDIO
+#define RALINK_GPIOMODE_MDIO		BIT(7)
 #endif
 
 enum ralink_gsw_port_role {
@@ -177,8 +177,16 @@ enum ralink_gsw_port_role {
 struct ralink_gsw_port {
 	enum ralink_gsw_port_role	role;
 	phy_interface_t			interface;
-	u8				fid;
-	u16				pvid;
+	u16 pvid;
+	u8 fid;
+	bool vlan_filtering;
+};
+
+struct ralink_gsw_vlan {
+	u16 vid;
+	u8 members;
+	u8 untagged;
+	u8 fid;
 };
 
 struct ralink_gsw_soc_data {
@@ -198,13 +206,19 @@ struct ralink_gsw {
 
 	struct mutex			reg_mutex;
 	struct mutex			mdio_lock;
+	struct mutex			table_mutex;
 
 	struct dsa_switch		*ds;
 	struct ralink_gsw_port		ports[RALINK_GSW_NUM_PORTS];
 
 	u8				user_port_mask;
 	u8				ephy_base;
-	int				cpu_port;
+	u8				cpu_port;
+	u8				ppe_port;
+
+	DECLARE_BITMAP(vlan_slots, RALINK_GSW_NUM_VLANS);
+	DECLARE_BITMAP(cpu_untagged, VLAN_N_VID);
+	struct ralink_gsw_vlan		vlans[RALINK_GSW_NUM_VLANS];
 
 	bool				ppe_enabled;
 };
