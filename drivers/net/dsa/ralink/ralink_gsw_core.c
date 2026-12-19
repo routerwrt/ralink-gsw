@@ -529,7 +529,7 @@ static int RALINK_gsw_ppe_get(struct ralink_gsw *gsw)
 
 	put_device(&fe_pdev->dev);
 
-	gsw->ppe_enabled = false;
+	gsw->ppe_enabled = true;
 
 	dev_info(gsw->dev, "PPE enabled %d\n", gsw->ppe_enabled);
 
@@ -645,6 +645,7 @@ static const struct of_device_id ralink_gsw_of_match[] = {
 	{ .compatible = "ralink,mt7620-gsw-core", .data = &mt7620_data },
 	{ }
 };
+
 MODULE_DEVICE_TABLE(of, ralink_gsw_of_match);
 
 static struct platform_driver ralink_gsw_driver = {

@@ -418,9 +418,7 @@ ralink_gsw_vlan_egress_mode(struct ralink_gsw *gsw,
 			    int port)
 {
 	if ((vlan->members & BIT(port)) &&
-	    (vlan->untagged & BIT(port)) &&
-	    dsa_is_user_port(gsw->ds, port) &&
-	    gsw->ports[port].vlan_filtering)
+	    (vlan->untagged & BIT(port)))
 		return RALINK_VLAN_EGRESS_UNTAG;
 
 	return RALINK_VLAN_EGRESS_TAG;
@@ -448,15 +446,12 @@ ralink_gsw_vlan_write_locked(struct ralink_gsw *gsw, unsigned int slot)
 		FIELD_PREP(RALINK_VAWD1_PORT_MEM, vlan->members) |
 		FIELD_PREP(RALINK_VAWD1_FID, vlan->fid);
 
-	/*
-	 * Default every egress port to tagged. Membership remains controlled
-	 * by PORT_MEM. This also preserves customer VLAN tags for descriptor-
-	 * forced traffic towards VLAN-unaware ports. Only VLAN-aware members
-	 * explicitly configured as untagged strip the VLAN header.
-	 */
 	for (port = 0; port < RALINK_GSW_NUM_PORTS; port++)
 		vawd2 |= RALINK_VAWD2_EGRESS(port,
 			ralink_gsw_vlan_egress_mode(gsw, vlan, port));
+
+	dev_info(gsw->dev, "vlan add: %d vawd2 %08x\n",
+		vlan->vid, vawd2);
 
 	ralink_gsw_w32(gsw, RALINK_GSW_VAWD1, vawd1);
 	ralink_gsw_w32(gsw, RALINK_GSW_VAWD2, vawd2);
@@ -547,7 +542,7 @@ ralink_gsw_port_set_vlan_mode(struct ralink_gsw *gsw, int port,
 		pvid = gsw->ports[port].pvid;
 
 		pcr = FIELD_PREP(RALINK_PCR_EG_TAG,
-				 RALINK_PCR_EG_TAGGED) |
+				 RALINK_PCR_EG_UNTAGGED) |
 		      FIELD_PREP(RALINK_PCR_PORT_VLAN,
 				 RALINK_PORT_SECURITY_MODE);
 
@@ -562,9 +557,9 @@ ralink_gsw_port_set_vlan_mode(struct ralink_gsw *gsw, int port,
 		pvid = 0;
 
 		pcr = FIELD_PREP(RALINK_PCR_EG_TAG,
-				 RALINK_PCR_EG_TAGGED) |
+				 RALINK_PCR_EG_UNTAGGED) |
 		      FIELD_PREP(RALINK_PCR_PORT_VLAN,
-				 RALINK_PORT_MATRIX_MODE);
+				 RALINK_PORT_FALLBACK_MODE);
 
 		pvc = FIELD_PREP(RALINK_PVC_VLAN_ATTR,
 				 RALINK_PVC_VLAN_ATTR_TRANSPARENT) |
@@ -700,6 +695,8 @@ ralink_gsw_port_vlan_add(struct dsa_switch *ds, int port,
 					      gsw->ports[port].vlan_filtering);
 	}
 
+	dev_info(gsw->dev,"Vlan: vid %d port %d members: %08x untag: %08x\n",
+		vlan->vid, port, entry->members, entry->untagged);
 out:
 	mutex_unlock(&gsw->table_mutex);
 
@@ -879,6 +876,7 @@ int ralink_gsw_dsa_register(struct ralink_gsw *gsw)
 	ds->priv = gsw;
 	ds->ops = &ralink_gsw_ops;
 	ds->phylink_mac_ops = &ralink_gsw_phylink_mac_ops;
+	ds->needs_standalone_vlan_filtering = true;
 	ds->max_num_bridges = RALINK_GSW_MAX_BRIDGES;
 	ds->num_ports = RALINK_GSW_NUM_PORTS;
 	ds->num_tx_queues = 4;
